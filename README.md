@@ -10,7 +10,7 @@ Tecnologias: HTML, CSS, JavaScript e Bootstrap. Os dados ficam salvos no navegad
 |---|---|
 | Registrar ocorrências | Aba **Nova ocorrência** |
 | Classificar e priorizar | O tipo define a prioridade automaticamente (Passageiro preso = Crítica, Interrupção de energia = Alta, Falha técnica = Média, Solicitação do cliente = Baixa) |
-| Organizar e despachar para técnicos | Aba **Ocorrências e despacho**: lista ordenada por prioridade, botão **Despachar** (técnicos da mesma região aparecem primeiro) e **Marcar como resolvida** |
+| Organizar e despachar para técnicos | Aba **Ocorrências e despacho**: lista ordenada por prioridade, ao registrar, o técnico livre mais próximo é despachado automaticamente (distância aproximada em linha reta). Sem técnico livre, a ocorrência entra numa fila: quando alguém fica disponível, recebe a de maior prioridade e, em caso de empate, a mais antiga. O admin pode **Trocar** o técnico, usar **Despachar** nas ocorrências que ficaram abertas e **Marcar como resolvida** (ao finalizar, a posição do técnico passa a ser a do elevador atendido). O admin vê um alerta quando há passageiro preso sem técnico |
 | Base de dados estruturada | Objeto `dados` (ocorrências e técnicos), salvo no localStorage |
 | Interface para a gestão | Aba **Painel da gestão**: totais, críticas pendentes, tempo médio de resolução, gráficos por tipo e prioridade, ranking de elevadores e situação dos técnicos |
 
