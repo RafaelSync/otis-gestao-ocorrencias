@@ -1,0 +1,12 @@
+[
+    { "email": "admin@otis.com",       "senha": "admin123",   "nome": "Administrador OTIS",   "perfil": "admin" },
+
+    { "email": "carlos@otis.com",      "senha": "tecnico123", "nome": "Carlos Souza",         "perfil": "tecnico", "tecnicoId": 1 },
+    { "email": "ana@otis.com",         "senha": "tecnico123", "nome": "Ana Lima",             "perfil": "tecnico", "tecnicoId": 2 },
+    { "email": "bruno@otis.com",       "senha": "tecnico123", "nome": "Bruno Ferreira",       "perfil": "tecnico", "tecnicoId": 3 },
+    { "email": "juliana@otis.com",     "senha": "tecnico123", "nome": "Juliana Rocha",        "perfil": "tecnico", "tecnicoId": 4 },
+
+    { "email": "aurora@cliente.com",   "senha": "cliente123", "nome": "Edifício Aurora",      "perfil": "cliente", "elevadores": [1] },
+    { "email": "hospital@cliente.com", "senha": "cliente123", "nome": "Hospital Santa Clara", "perfil": "cliente", "elevadores": [2] },
+    { "email": "shopping@cliente.com", "senha": "cliente123", "nome": "Shopping Paulista",    "perfil": "cliente", "elevadores": [3] }
+]
