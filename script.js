@@ -45,10 +45,10 @@ function dadosDeExemplo() {
     return {
         proximoId: 9,
         tecnicos: [
-            { id: 1, nome: "Carlos Souza",   regiao: "Zona Sul",   disponivel: false },
-            { id: 2, nome: "Ana Lima",       regiao: "Centro",     disponivel: true },
-            { id: 3, nome: "Bruno Ferreira", regiao: "Zona Norte", disponivel: true },
-            { id: 4, nome: "Juliana Rocha",  regiao: "Zona Leste", disponivel: true }
+            { id: 1, nome: "Carlos Souza",   regiao: "Zona Sul",   disponivel: false, lat: -23.6150, lng: -46.6700 },
+            { id: 2, nome: "Ana Lima",       regiao: "Centro",     disponivel: true,  lat: -23.5550, lng: -46.6400 },
+            { id: 3, nome: "Bruno Ferreira", regiao: "Zona Norte", disponivel: true,  lat: -23.4850, lng: -46.6200 },
+            { id: 4, nome: "Juliana Rocha",  regiao: "Zona Leste", disponivel: true,  lat: -23.5420, lng: -46.4800 }
         ],
         ocorrencias: [
             { id: 1, elevadorId: 2, tipo: "falha_tecnica", prioridade: "media", status: "resolvida",
@@ -94,7 +94,16 @@ let dados = carregar();
 
 function carregar() {
     const salvo = localStorage.getItem(CHAVE);
-    return salvo ? JSON.parse(salvo) : dadosDeExemplo();
+    if (!salvo) return dadosDeExemplo();
+
+    const base = JSON.parse(salvo);
+    base.tecnicos.forEach(t => {
+        if (t.lat === undefined) {
+            t.lat = POSICOES_REGIOES[t.regiao].lat;
+            t.lng = POSICOES_REGIOES[t.regiao].lng;
+        }
+    });
+    return base;
 }
 
 function salvar() {
@@ -119,6 +128,12 @@ function formatarMinutos(minutos) {
     const h = Math.floor(minutos / 60);
     const m = Math.round(minutos % 60);
     return h > 0 ? `${h}h ${m}min` : `${m}min`;
+}
+
+function calcularDistanciaKm(origem, destino) {
+    const kmLat = (origem.lat - destino.lat) * 111;
+    const kmLng = (origem.lng - destino.lng) * 102;
+    return Math.sqrt(kmLat * kmLat + kmLng * kmLng);
 }
 
 // Evita que um texto digitado pelo usuário vire HTML
@@ -199,6 +214,7 @@ function registrarOcorrencia(evento) {
     };
 
     dados.ocorrencias.push(ocorrencia);
+    const tecnico = despacharAutomaticamente(ocorrencia);
     salvar();
     atualizarTela();
 
@@ -208,7 +224,10 @@ function registrarOcorrencia(evento) {
 
     const mensagem = document.getElementById("mensagem");
     mensagem.innerHTML = `Ocorrência <strong>#${ocorrencia.id}</strong> registrada com prioridade ` +
-        `<strong>${PRIORIDADES[ocorrencia.prioridade].nome}</strong>.`;
+        `<strong>${PRIORIDADES[ocorrencia.prioridade].nome}</strong>. ` +
+        (tecnico
+            ? `Técnico <strong>${escapar(tecnico.nome)}</strong> despachado automaticamente.`
+            : "Nenhum técnico livre no momento, aguardando despacho.");
     mensagem.classList.remove("d-none");
     setTimeout(() => mensagem.classList.add("d-none"), 4000);
 }
@@ -224,6 +243,25 @@ function ordenarPorPrioridade(lista) {
     );
 }
 
+function tecnicosPorProximidade(elevador) {
+    return dados.tecnicos
+        .filter(t => t.disponivel)
+        .sort((a, b) => calcularDistanciaKm(a, elevador) - calcularDistanciaKm(b, elevador));
+}
+
+function seletorTecnico(o, textoBotao) {
+    const elevador = buscarElevador(o.elevadorId);
+    const livres = tecnicosPorProximidade(elevador);
+    if (livres.length === 0) return "";
+
+    const opcoes = livres.map(t =>
+        `<option value="${t.id}">${escapar(t.nome)} (${calcularDistanciaKm(t, elevador).toFixed(1).replace(".", ",")} km)</option>`).join("");
+    return `<div class="input-group input-group-sm">
+                <select id="tecnico-${o.id}" class="form-select">${opcoes}</select>
+                <button class="btn btn-otis" onclick="atribuirTecnico(${o.id})">${textoBotao}</button>
+            </div>`;
+}
+
 function colunaAcao(o) {
     // Enquanto o campo da solução está aberto, esconde o botão
     if (o.id === resolvendoId) {
@@ -235,8 +273,8 @@ function colunaAcao(o) {
     // Cliente só acompanha
     if (usuario.perfil === "cliente") {
         if (o.status === "aberta") return '<span class="text-muted small">Aguardando técnico</span>';
-        if (o.status === "em_atendimento") return `${tecnicoResponsavel.nome}<br><small class="text-muted">a caminho / atendendo</small>`;
-        return `${tecnicoResponsavel.nome}<br><small class="text-muted">${escapar(o.solucao)}</small>`;
+        if (o.status === "em_atendimento") return `${escapar(tecnicoResponsavel.nome)}<br><small class="text-muted">a caminho / atendendo</small>`;
+        return `${escapar(tecnicoResponsavel.nome)}<br><small class="text-muted">${escapar(o.solucao)}</small>`;
     }
 
     // Técnico só resolve os próprios chamados
@@ -249,27 +287,17 @@ function colunaAcao(o) {
 
     // Admin: despacha e acompanha tudo
     if (o.status === "aberta") {
-        const livres = dados.tecnicos.filter(t => t.disponivel);
-        if (livres.length === 0) {
-            return '<span class="text-muted small">Nenhum técnico livre</span>';
-        }
-        const elevador = buscarElevador(o.elevadorId);
-        // Técnicos da mesma região aparecem primeiro
-        livres.sort((a, b) => (b.regiao === elevador.regiao) - (a.regiao === elevador.regiao));
-        const opcoes = livres.map(t =>
-            `<option value="${t.id}">${t.nome} (${t.regiao})</option>`).join("");
-        return `<div class="input-group input-group-sm">
-                    <select id="tecnico-${o.id}" class="form-select">${opcoes}</select>
-                    <button class="btn btn-otis" onclick="atribuirTecnico(${o.id})">Despachar</button>
-                </div>`;
+        return seletorTecnico(o, "Despachar") ||
+            '<span class="text-muted small">Nenhum técnico livre</span>';
     }
 
     const tecnico = buscarTecnico(o.tecnicoId);
     if (o.status === "em_atendimento") {
-        return `${tecnico.nome}<br>
-                <button class="btn btn-success btn-sm mt-1" onclick="abrirResolucao(${o.id})">Marcar como resolvida</button>`;
+        return `${escapar(tecnico.nome)}<br>
+                <button class="btn btn-success btn-sm my-1" onclick="abrirResolucao(${o.id})">Marcar como resolvida</button>
+                ${seletorTecnico(o, "Trocar")}`;
     }
-    return `${tecnico ? tecnico.nome : "-"}<br><small class="text-muted">${escapar(o.solucao)}</small>`;
+    return `${tecnico ? escapar(tecnico.nome) : "-"}<br><small class="text-muted">${escapar(o.solucao)}</small>`;
 }
 
 // No celular (tela menor que 768px) as ocorrências aparecem em cards
@@ -372,14 +400,32 @@ function formularioResolucao(o) {
             </div>`;
 }
 
-function atribuirTecnico(idOcorrencia) {
-    const ocorrencia = dados.ocorrencias.find(o => o.id === idOcorrencia);
-    const tecnico = buscarTecnico(Number(document.getElementById(`tecnico-${idOcorrencia}`).value));
-
+function vincularTecnico(ocorrencia, tecnico) {
     ocorrencia.tecnicoId = tecnico.id;
     ocorrencia.status = "em_atendimento";
     ocorrencia.atribuidoEm = new Date().toISOString();
     tecnico.disponivel = false;
+}
+
+function despacharAutomaticamente(ocorrencia) {
+    const tecnico = tecnicosPorProximidade(buscarElevador(ocorrencia.elevadorId))[0];
+    if (tecnico) vincularTecnico(ocorrencia, tecnico);
+    return tecnico;
+}
+
+function despacharFila() {
+    const fila = ordenarPorPrioridade(dados.ocorrencias.filter(o => o.status === "aberta"));
+    fila.forEach(despacharAutomaticamente);
+}
+
+function atribuirTecnico(idOcorrencia) {
+    const ocorrencia = dados.ocorrencias.find(o => o.id === idOcorrencia);
+    const tecnico = buscarTecnico(Number(document.getElementById(`tecnico-${idOcorrencia}`).value));
+    const anterior = buscarTecnico(ocorrencia.tecnicoId);
+    if (anterior) anterior.disponivel = true;
+
+    vincularTecnico(ocorrencia, tecnico);
+    despacharFila();
 
     salvar();
     atualizarTela();
@@ -412,7 +458,12 @@ function confirmarResolucao(idOcorrencia) {
     ocorrencia.solucao = solucao;
     resolvendoId = null;
     ocorrencia.resolvidoEm = new Date().toISOString();
-    buscarTecnico(ocorrencia.tecnicoId).disponivel = true;
+    const tecnico = buscarTecnico(ocorrencia.tecnicoId);
+    const elevador = buscarElevador(ocorrencia.elevadorId);
+    tecnico.disponivel = true;
+    tecnico.lat = elevador.lat;
+    tecnico.lng = elevador.lng;
+    despacharFila();
 
     salvar();
     atualizarTela();
@@ -498,7 +549,7 @@ function renderizarPainel() {
         const atendidas = lista.filter(o => o.tecnicoId === t.id && o.status === "resolvida").length;
         const situacao = t.disponivel ? etiqueta("Disponível", "success") : etiqueta("Em atendimento", "warning");
         return `<li class="d-flex justify-content-between border-bottom py-2">
-                    <span>${t.nome} <small class="text-muted">(${t.regiao})</small></span>
+                    <span>${escapar(t.nome)} <small class="text-muted">(${t.regiao})</small></span>
                     <span>${situacao} <small class="text-muted ms-2">${atendidas} resolvidas</small></span>
                 </li>`;
     }).join("");
@@ -552,9 +603,12 @@ function decidirCadastro(email, aprovar) {
     if (aprovar) {
         // Vira um técnico de verdade: entra na lista e pode receber chamados
         const novoId = Math.max(0, ...dados.tecnicos.map(t => t.id)) + 1;
-        dados.tecnicos.push({ id: novoId, nome: cadastro.nome, regiao: cadastro.regiao, disponivel: true });
+        const posicao = POSICOES_REGIOES[cadastro.regiao];
+        dados.tecnicos.push({ id: novoId, nome: cadastro.nome, regiao: cadastro.regiao, disponivel: true,
+            lat: posicao.lat, lng: posicao.lng });
         cadastro.tecnicoId = novoId;
         cadastro.status = "aprovado";
+        despacharFila();
         salvar();
     } else {
         cadastro.status = "recusado";
@@ -597,7 +651,24 @@ function configurarPerfil() {
     bootstrap.Tab.getOrCreateInstance(primeiraAba).show();
 }
 
+function renderizarAlerta() {
+    if (usuario.perfil !== "admin") return;
+
+    const emergencias = ordenarPorPrioridade(dados.ocorrencias.filter(o =>
+        o.tipo === "passageiro_preso" && o.status === "aberta"));
+
+    const alerta = document.getElementById("alerta-emergencia");
+    alerta.classList.toggle("d-none", emergencias.length === 0);
+    alerta.innerHTML = '<strong>Emergência: passageiro preso sem técnico!</strong>' +
+        emergencias.map(o => {
+            const elevador = buscarElevador(o.elevadorId);
+            return `<div>#${o.id} · ${elevador.codigo} - ${elevador.local} · ` +
+                `${escapar(o.solicitante)} ${linkTelefone(o.telefone)}</div>`;
+        }).join("");
+}
+
 function atualizarTela() {
+    renderizarAlerta();
     renderizarTabela();
     renderizarPainel();
     renderizarCadastros();
@@ -609,6 +680,7 @@ telaPequena.addEventListener("change", renderizarTabela);   // girou o celular /
 document.getElementById("btn-restaurar").addEventListener("click", () => {
     if (confirm("Isso apaga as alterações e os cadastros novos e volta aos dados de exemplo. Continuar?")) {
         dados = dadosDeExemplo();
+        despacharFila();
         salvar();
         salvarCadastros([]);
         atualizarTela();
@@ -619,5 +691,7 @@ document.getElementById("btn-restaurar").addEventListener("click", () => {
 if (usuario) {
     configurarPerfil();
     preencherFormulario();
+    despacharFila();
+    salvar();
     atualizarTela();
 }
