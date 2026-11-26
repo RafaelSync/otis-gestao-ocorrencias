@@ -48,7 +48,10 @@ function dadosDeExemplo() {
             { id: 1, nome: "Carlos Souza",   regiao: "Zona Sul",   disponivel: false, lat: -23.6150, lng: -46.6700 },
             { id: 2, nome: "Ana Lima",       regiao: "Centro",     disponivel: true,  lat: -23.5550, lng: -46.6400 },
             { id: 3, nome: "Bruno Ferreira", regiao: "Zona Norte", disponivel: true,  lat: -23.4850, lng: -46.6200 },
-            { id: 4, nome: "Juliana Rocha",  regiao: "Zona Leste", disponivel: true,  lat: -23.5420, lng: -46.4800 }
+            { id: 4, nome: "Juliana Rocha",  regiao: "Zona Leste", disponivel: true,  lat: -23.5420, lng: -46.4800 },
+            { id: 5, nome: "Lucas Martins",  regiao: "Centro",     disponivel: true,  lat: -23.5450, lng: -46.6350 },
+            { id: 6, nome: "Pedro Santos",   regiao: "Zona Sul",   disponivel: true,  lat: -23.6450, lng: -46.7000 },
+            { id: 7, nome: "Fernanda Costa", regiao: "Zona Oeste", disponivel: true,  lat: -23.5600, lng: -46.7300 }
         ],
         ocorrencias: [
             { id: 1, elevadorId: 2, tipo: "falha_tecnica", prioridade: "media", status: "resolvida",
